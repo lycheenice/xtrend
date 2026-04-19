@@ -45,6 +45,18 @@ def harvest(
 
 
 @app.command()
+def classify(limit: int = typer.Option(50)):
+    """Classify new posts into events."""
+    cfg, conn = _ctx()
+    from xtrend.adapters.llm import build_llm
+    from xtrend.cli.classify import run_classify
+
+    llm = build_llm(cfg, conn)
+    n = run_classify(conn, llm, limit=limit)
+    typer.echo(f"classified {n} new events")
+
+
+@app.command()
 def init_db():
     """Initialize database + seed people from config."""
     _ctx()
