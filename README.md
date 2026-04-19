@@ -1,57 +1,90 @@
 # xtrend
 
-追踪 X 上 AI 趋势的本地系统。设计文档：`docs/superpowers/specs/2026-04-19-xtrend-design.md`。
+Track AI trends on X, detect red-alerts when core figures converge on a topic,
+auto-research and hand off a brief package to [`miraclefarms`](https://github.com/miraclefarms/miraclefarms.github.io) for publishing.
+Feishu bot = bidirectional user interface.
 
-## 开发
+Runs locally on a macmini. Budget target: **≤ $10/month**.
+
+See:
+- `docs/superpowers/specs/2026-04-19-xtrend-design.md` — full design
+- `docs/superpowers/plans/2026-04-19-xtrend.md` — implementation plan
+
+## Architecture (2 layers)
+
+```
+Hard core (Python, <1000 LOC):    Soft core (.claude/skills/):
+├─ harvest / dedup / storage      ├─ classify      (归类 + topic_key)
+├─ adapter routing                ├─ detect-redalert (规则 + LLM 评分)
+├─ cron & scheduling              ├─ research      (深度调研)
+└─ webhook                        └─ brief-packager (交给 miraclefarms)
+```
+
+## Commands
+
+```bash
+uv run xtrend init-db       # first-time setup
+uv run xtrend harvest       # fetch timelines
+uv run xtrend classify      # classify into events
+uv run xtrend detect        # find red-alerts
+uv run xtrend tick          # full pipeline (harvest → publish)
+uv run xtrend daily-brief   # send morning digest
+uv run xtrend drain-tasks   # consume feishu-queued tasks
+uv run xtrend serve         # run webhook server (for feishu)
+```
+
+## Development
 
 ```bash
 uv sync
 uv run pytest
-uv run xtrend --help
 ```
 
-## 运行
+## Deployment (macmini)
 
-见 `scripts/crontab.example` 和 `scripts/launchd/xtrend-webhook.plist`。
+### 1. Secrets (.env)
 
-## 部署到 macmini
+Minimum required envs (system reads these via `os.environ`):
 
-### 1. 安装 webhook 服务（launchd）
-
-```bash
-cp scripts/launchd/xtrend-webhook.plist ~/Library/LaunchAgents/
-launchctl load ~/Library/LaunchAgents/com.lychee.xtrend-webhook.plist
-launchctl list | grep xtrend
+```
+APIFY_TOKEN=                  # optional; falls back to nitter
+ANTHROPIC_API_KEY=            # smart model chain
+OPENROUTER_API_KEY=           # cheap model chain
+MINIMAX_API_KEY=              # optional further fallback
+FEISHU_APP_ID=
+FEISHU_APP_SECRET=
+FEISHU_VERIFY_TOKEN=          # you choose this; put same value in feishu event config
 ```
 
-### 2. 安装 cron 任务
+### 2. Feishu channel IDs
 
-```bash
-# 预览
-cat scripts/crontab.example
-# 合并到现有 crontab
-(crontab -l 2>/dev/null; cat scripts/crontab.example) | crontab -
-```
+Edit `config/sources.yaml` → `feishu.channels` to real `oc_*` chat IDs.
 
-### 3. 配置 secrets（.env）
-
-```bash
-cat > .env <<EOF
-APIFY_TOKEN=...
-ANTHROPIC_API_KEY=...
-OPENROUTER_API_KEY=...
-FEISHU_APP_ID=...
-FEISHU_APP_SECRET=...
-FEISHU_VERIFY_TOKEN=...
-EOF
-```
-
-Update `config/sources.yaml` with your actual Feishu `chat_id` values (replace `oc_*_placeholder`).
-
-### 4. 暴露 webhook（cloudflare tunnel）
+### 3. Webhook via cloudflare tunnel (free)
 
 ```bash
 brew install cloudflared
 cloudflared tunnel --url http://localhost:3721
-# Copy the https URL into Feishu 开发者后台 → 事件订阅 → Request URL
+```
+
+Copy the https URL to Feishu 开发者后台 → 事件订阅 → Request URL.
+
+### 4. Install services
+
+```bash
+cp scripts/launchd/xtrend-webhook.plist ~/Library/LaunchAgents/
+launchctl load ~/Library/LaunchAgents/com.lychee.xtrend-webhook.plist
+
+(crontab -l 2>/dev/null; cat scripts/crontab.example) | crontab -
+```
+
+## Self-iteration
+
+- **Config changes / skill tweaks** = low-risk; AI auto-commits to `auto/*` branches after pytest + dry-run pass, then fast-forwards to main. Audit in `logs/self-evolve.md`.
+- **Core code / Protocol changes** = high-risk; AI writes a proposal to `proposals/` and notifies you via Feishu ops channel. You review and apply.
+
+## Budget tracking
+
+```bash
+uv run python -c "from xtrend.core import db; from xtrend.core.config import load_config; from pathlib import Path; c = db.connect('data/xtrend.db'); print('x_data:', db.month_spend(c, category='x_data')); print('llm:', db.month_spend(c, category='llm'))"
 ```
