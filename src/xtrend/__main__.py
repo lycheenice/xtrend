@@ -122,5 +122,17 @@ def daily_brief():
     typer.echo("daily brief sent")
 
 
+@app.command("drain-tasks")
+def drain_tasks(limit: int = typer.Option(20)):
+    """Drain pending tasks from the task queue."""
+    cfg, conn = _ctx()
+    from xtrend.adapters.feishu import build_feishu
+    from xtrend.cli.drain import run_drain
+
+    feishu = build_feishu(cfg)
+    n = run_drain(conn, feishu, cfg, limit=limit)
+    typer.echo(f"drained {n} tasks")
+
+
 if __name__ == "__main__":
     app()
