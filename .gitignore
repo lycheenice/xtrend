@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# xtrend runtime state
+data/
+logs/
+
+# Secrets
+.env
+.env.*
+
+# macOS
+.DS_Store
