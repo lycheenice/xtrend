@@ -83,5 +83,44 @@ def detect():
     typer.echo(f"promoted {n} red-alerts")
 
 
+@app.command()
+def tick(since_hours: int = typer.Option(6, help="fetch posts newer than N hours")):
+    """Run full pipeline: harvest → classify → detect → research → publish."""
+    cfg, conn = _ctx()
+    from xtrend.adapters import miraclefarms as mf_mod, x_source
+    from xtrend.adapters.feishu import build_feishu
+    from xtrend.adapters.llm import build_llm
+    from xtrend.cli.tick import run_tick
+
+    source = x_source.build_source(cfg.sources)
+    llm = build_llm(cfg, conn)
+    feishu = build_feishu(cfg)
+    sink = mf_mod.build_sink(cfg)
+    since = int(time.time()) - since_hours * 3600
+    run_tick(
+        conn,
+        source,
+        llm,
+        feishu,
+        sink,
+        cfg.runtime,
+        data_dir=DEFAULT_DATA,
+        since=since,
+        channels=cfg.sources.feishu.channels,
+    )
+
+
+@app.command("daily-brief")
+def daily_brief():
+    """Send daily digest to feishu."""
+    cfg, conn = _ctx()
+    from xtrend.adapters.feishu import build_feishu
+    from xtrend.cli.daily import run_daily
+
+    feishu = build_feishu(cfg)
+    run_daily(conn, feishu, cfg.runtime, cfg.sources.feishu.channels)
+    typer.echo("daily brief sent")
+
+
 if __name__ == "__main__":
     app()

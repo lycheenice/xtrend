@@ -74,20 +74,24 @@ def run_classify(conn: sqlite3.Connection, llm: LLM, *, limit: int = 50) -> int:
         return 0
 
     by_id = {p.id: p for p in posts}
-    n_events = 0
+    groups: dict[tuple[str, str], list[str]] = {}
     for item in data.get("classified", []):
         pid = item.get("post_id")
         cat = item.get("category")
         tk = item.get("topic_key", "").strip()
         if pid not in by_id or cat not in VALID_CATEGORIES or not tk:
             continue
-        post = by_id[pid]
+        groups.setdefault((cat, tk), []).append(pid)
+
+    n_events = 0
+    for (cat, tk), pids in groups.items():
+        core_people = list(dict.fromkeys(by_id[pid].author_handle for pid in pids))
         e = Event(
             category=cat,
             topic_key=tk,
-            summary=post.text[:180],
-            core_people=[post.author_handle],
-            evidence_post_ids=[pid],
+            summary=by_id[pids[0]].text[:180],
+            core_people=core_people,
+            evidence_post_ids=pids,
         )
         db.insert_event(conn, e)
         n_events += 1
