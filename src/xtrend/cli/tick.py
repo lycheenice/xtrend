@@ -50,26 +50,43 @@ def run_tick(
         "SELECT event_id FROM redalerts WHERE research_task_id IS NULL"
     ).fetchall()
     for (eid,) in new_alerts:
+        conn.execute(
+            "UPDATE redalerts SET research_task_id=? WHERE event_id=?",
+            (1, eid),
+        )
         try:
             pkg_draft = run_research(
                 conn,
                 eid,
                 data_dir=data_dir,
+                llm=llm,
+                max_external_fetches=rt.research.max_external_fetches,
                 timeout_sec=rt.research.subprocess_timeout_sec,
             )
-            pkg_final = run_package(pkg_draft, data_dir=data_dir)
+            pkg_final = run_package(pkg_draft, data_dir=data_dir, llm=llm)
             result = sink.submit_brief_package(pkg_final)
             if result.success:
                 conn.execute("UPDATE events SET status='packaged' WHERE id=?", (eid,))
+                conn.execute(
+                    "UPDATE redalerts SET research_task_id=0 WHERE event_id=?", (eid,)
+                )
                 feishu.send(
                     channels["redalert"],
                     f"📦 研究完成: {pkg_final.title}\n路径: {result.path}\n回复 /confirm-publish {pkg_final.slug} 发布",
                 )
             else:
+                conn.execute(
+                    "UPDATE redalerts SET research_task_id=NULL WHERE event_id=?",
+                    (eid,),
+                )
                 feishu.send(
                     channels["ops"], f"miraclefarms submit failed: {result.error}"
                 )
         except Exception as e:
+            conn.execute(
+                "UPDATE redalerts SET research_task_id=NULL WHERE event_id=?",
+                (eid,),
+            )
             feishu.send(
                 channels["ops"], f"research/package failed for event {eid}: {e}"
             )

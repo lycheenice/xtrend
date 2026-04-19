@@ -51,6 +51,7 @@ def find_redalert_candidates(
             )
 
     # R2: single core person has >= r2_min_posts posts mapping to same topic_key
+    # Note: evidence_posts is CSV - instr() can't use indexes; acceptable for now
     rows_r2 = conn.execute(
         """
         SELECT category, topic_key, author_handle, COUNT(*) as n

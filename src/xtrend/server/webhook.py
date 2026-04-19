@@ -43,7 +43,7 @@ def create_app(
             return {"challenge": body.get("challenge")}
 
         header = body.get("header", {})
-        if header.get("token") and header["token"] != verify_token:
+        if header.get("token", "") and header["token"] != verify_token:
             raise HTTPException(401, "bad token")
 
         event_type = header.get("event_type", "")

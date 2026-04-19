@@ -3,13 +3,83 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-import subprocess
 from pathlib import Path
 
 from xtrend.core.models import BriefPackage
 
 VALID_CATEGORIES = {"infra", "agent", "foundation", "app", "research"}
 _URL_RE = re.compile(r"https?://\S+")
+
+_RESEARCH_SYSTEM = """You are the research skill. Given a red-alert event with evidence posts and URLs:
+1. Read the evidence posts and extracted URLs (arxiv / github / blog / youtube)
+2. For up to N URLs, fetch the page content
+3. Synthesize: what's the topic, why it matters, what 2-4 key judgements to surface, what references to cite
+
+Output format (strict JSON only, no prose):
+{
+  "slug": "2026-04-19-short-kebab-slug",
+  "category": "infra"|"agent"|"foundation"|"app"|"research",
+  "title": "A concise Chinese title",
+  "summary": "One-sentence (<100 chars) Chinese summary",
+  "key_judgements": ["judgement 1", "judgement 2", ...],
+  "references": [{"url": "...", "label": "..."}],
+  "evidence_post_ids": ["id1", "id2"],
+  "intro": "A 1-2 sentence Chinese intro matching miraclefarms intro format"
+}"""
+
+
+def _build_research_prompt(payload: dict, max_fetches: int) -> str:
+    event = payload["event"]
+    posts = payload.get("posts", [])
+    urls = payload.get("external_urls", [])[:max_fetches]
+
+    posts_text = "\n".join(
+        f"- @{p['author_handle']}: {p['text']} ({p['url']})"
+        for p in posts
+    )
+    urls_text = "\n".join(f"- {u}" for u in urls)
+
+    return f"""Event: {event['category']} / {event['topic_key']}
+Summary: {event.get('summary', 'N/A')}
+Core people: {', '.join(event.get('core_people', []))}
+
+Evidence posts:
+{posts_text}
+
+External URLs (fetch content for top {len(urls)}):
+{urls_text}
+
+Produce the BriefPackage JSON."""
+
+
+def invoke_skill_llm(
+    skill_name: str,
+    input_payload: dict,
+    workdir: Path,
+    llm,
+    timeout_sec: int,
+    max_external_fetches: int = 6,
+) -> dict:
+    workdir.mkdir(parents=True, exist_ok=True)
+    in_path = workdir / "skill-input.json"
+    out_path = workdir / "skill-output.json"
+    in_path.write_text(json.dumps(input_payload, ensure_ascii=False), encoding="utf-8")
+
+    prompt = _build_research_prompt(input_payload, max_external_fetches)
+    resp = llm.chat(
+        system=_RESEARCH_SYSTEM,
+        user=prompt,
+        model_hint="smart",
+        max_tokens=4096,
+    )
+
+    try:
+        result = json.loads(resp.text)
+    except json.JSONDecodeError:
+        raise RuntimeError(f"{skill_name} returned non-JSON: {resp.text[:500]}")
+
+    out_path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+    return result
 
 
 def build_research_input(conn: sqlite3.Connection, event_id: int) -> dict:
@@ -66,46 +136,25 @@ def validate_brief_draft(draft: dict) -> BriefPackage:
     return BriefPackage(**draft)
 
 
-def invoke_skill_subprocess(
-    skill_name: str,
-    input_payload: dict,
-    workdir: Path,
-    timeout_sec: int,
-) -> dict:
-    workdir.mkdir(parents=True, exist_ok=True)
-    in_path = workdir / "skill-input.json"
-    out_path = workdir / "skill-output.json"
-    in_path.write_text(json.dumps(input_payload, ensure_ascii=False), encoding="utf-8")
-    if out_path.exists():
-        out_path.unlink()
-
-    prompt = (
-        f"Invoke the `{skill_name}` skill. "
-        f"INPUT_PATH={in_path} OUTPUT_PATH={out_path}. "
-        f"Read the input, do the work described in the skill's SKILL.md, "
-        f"and write the JSON result to OUTPUT_PATH. Do not print anything."
-    )
-    repo_root = Path(__file__).resolve().parent.parent.parent.parent
-    subprocess.run(
-        ["claude", "-p", prompt],
-        cwd=str(repo_root),
-        timeout=timeout_sec,
-        check=True,
-    )
-    if not out_path.exists():
-        raise RuntimeError(f"skill {skill_name} produced no output at {out_path}")
-    return json.loads(out_path.read_text(encoding="utf-8"))
-
-
 def run_research(
     conn: sqlite3.Connection,
     event_id: int,
     data_dir: Path,
+    llm,
+    *,
+    max_external_fetches: int = 6,
     timeout_sec: int = 300,
 ) -> BriefPackage:
     payload = build_research_input(conn, event_id)
     workdir = data_dir / "briefs" / f"event-{event_id}"
-    draft = invoke_skill_subprocess("research", payload, workdir, timeout_sec)
+    draft = invoke_skill_llm(
+        "research",
+        payload,
+        workdir,
+        llm,
+        timeout_sec,
+        max_external_fetches,
+    )
     pkg = validate_brief_draft(draft)
     conn.execute("UPDATE events SET status='researching' WHERE id=?", (event_id,))
     return pkg

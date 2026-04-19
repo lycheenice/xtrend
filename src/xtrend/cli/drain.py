@@ -37,6 +37,7 @@ def handle_intent(
         return {"ok": True, "message": f"added @{handle} to {category}"}
 
     if intent == "add_watchword":
+        import tempfile
         import yaml
 
         rt_path = (
@@ -44,13 +45,23 @@ def handle_intent(
             / "config"
             / "runtime.yaml"
         )
-        data = yaml.safe_load(rt_path.read_text(encoding="utf-8")) or {}
+        with rt_path.open(encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
         data.setdefault("hot_words", [])
         new_words = params.get("words", [])
         for w in new_words:
             if w not in data["hot_words"]:
                 data["hot_words"].append(w)
-        rt_path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+        tmp = tempfile.NamedTemporaryFile(
+            mode="w", suffix=".yaml", dir=rt_path.parent, delete=False, encoding="utf-8"
+        )
+        try:
+            yaml.safe_dump(data, tmp, allow_unicode=True)
+            tmp.close()
+            Path(tmp.name).replace(rt_path)
+        finally:
+            if Path(tmp.name).exists():
+                Path(tmp.name).unlink()
         return {"ok": True, "message": f"added {len(new_words)} watchwords"}
 
     if intent == "adhoc_research":

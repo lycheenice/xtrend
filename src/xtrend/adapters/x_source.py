@@ -141,14 +141,110 @@ class ApifyXSource:
     token: str
     actor: str
     max_tweets_per_run: int = 500
+    timeout_sec: int = 60
+
+    def _post(self, path: str, json: dict | None = None) -> dict:
+        import httpx
+        r = httpx.post(
+            f"https://api.apify.com{path}",
+            headers={"Authorization": f"Bearer {self.token}"},
+            json=json,
+            timeout=self.timeout_sec,
+        )
+        r.raise_for_status()
+        return r.json()
+
+    def _get(self, path: str) -> dict:
+        import httpx
+        r = httpx.get(
+            f"https://api.apify.com{path}",
+            headers={"Authorization": f"Bearer {self.token}"},
+            timeout=self.timeout_sec,
+        )
+        r.raise_for_status()
+        return r.json()
 
     def fetch_user_timeline(
         self, handle: str, since: int, limit: int = 50
     ) -> list[Post]:
-        raise NotImplementedError("Apify adapter: implement in Task 7b")
+        run = self._post(
+            f"/v2/acts/{self.actor}/runs",
+            json={
+                "startUrls": [f"https://x.com/{handle}"],
+                "maxTweets": min(limit, self.max_tweets_per_run),
+            },
+        )
+        run_id = run["id"]
+        for _ in range(60):
+            import time
+            time.sleep(2)
+            status = self._get(f"/v2/acts/{self.actor}/runs/{run_id}")
+            if status.get("status") in {"SUCCEEDED", "FAILED"}:
+                break
+        if status.get("status") != "SUCCEEDED":
+            raise RuntimeError(f"Apify run failed: {status}")
+
+        now = int(time.time())
+        posts: list[Post] = []
+        page = self._get(f"/v2/acts/{self.actor}/runs/{run_id}/dataset/items?limit={limit}")
+        for item in page.get("items", []):
+            if item.get("createdAt") and item["createdAt"] < since:
+                continue
+            posts.append(
+                Post(
+                    id=str(item["id"]),
+                    author_handle=handle,
+                    text=item.get("text", ""),
+                    url=item.get("url", f"https://x.com/{handle}/status/{item['id']}"),
+                    posted_at=int(item.get("createdAt", now)),
+                    fetched_at=now,
+                    metrics={
+                        "likes": item.get("likesCount", 0),
+                        "retweets": item.get("retweetsCount", 0),
+                    },
+                )
+            )
+        return posts[:limit]
 
     def search(self, query: str, since: int, limit: int = 50) -> list[Post]:
-        raise NotImplementedError("Apify adapter: implement in Task 7b")
+        run = self._post(
+            f"/v2/acts/{self.actor}/runs",
+            json={
+                "searchTerms": [query],
+                "maxTweets": min(limit, self.max_tweets_per_run),
+            },
+        )
+        run_id = run["id"]
+        for _ in range(60):
+            import time
+            time.sleep(2)
+            status = self._get(f"/v2/acts/{self.actor}/runs/{run_id}")
+            if status.get("status") in {"SUCCEEDED", "FAILED"}:
+                break
+        if status.get("status") != "SUCCEEDED":
+            raise RuntimeError(f"Apify run failed: {status}")
+
+        now = int(time.time())
+        posts: list[Post] = []
+        page = self._get(f"/v2/acts/{self.actor}/runs/{run_id}/dataset/items?limit={limit}")
+        for item in page.get("items", []):
+            if item.get("createdAt") and item["createdAt"] < since:
+                continue
+            posts.append(
+                Post(
+                    id=str(item["id"]),
+                    author_handle=item.get("author", {}).get("username", "unknown"),
+                    text=item.get("text", ""),
+                    url=item.get("url", ""),
+                    posted_at=int(item.get("createdAt", now)),
+                    fetched_at=now,
+                    metrics={
+                        "likes": item.get("likesCount", 0),
+                        "retweets": item.get("retweetsCount", 0),
+                    },
+                )
+            )
+        return posts[:limit]
 
 
 def build_source(cfg, mock_posts: list[dict] | None = None) -> XSource:

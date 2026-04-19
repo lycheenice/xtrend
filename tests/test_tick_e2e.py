@@ -82,21 +82,22 @@ def test_tick_harvest_to_classify(conn, tmp_path, monkeypatch):
 
     from xtrend.cli import package as pmod, research as rmod
 
-    def fake_invoke(skill_name, payload, workdir, timeout_sec):
-        if skill_name == "research":
-            return {
-                "slug": "2026-04-19-new-training-method",
-                "category": "foundation",
-                "title": "新训练方法",
-                "summary": "sama 和 karpathy 同时关注",
-                "key_judgements": ["值得追踪"],
-                "references": [{"url": "u", "label": "sama"}],
-                "evidence_post_ids": ["100", "101"],
-            }
-        return payload
+    def fake_research_llm(skill_name, payload, workdir, llm, timeout_sec, max_external_fetches):
+        return {
+            "slug": "2026-04-19-new-training-method",
+            "category": "foundation",
+            "title": "新训练方法",
+            "summary": "sama 和 karpathy 同时关注",
+            "key_judgements": ["值得追踪"],
+            "references": [{"url": "u", "label": "sama"}],
+            "evidence_post_ids": ["100", "101"],
+        }
 
-    monkeypatch.setattr(rmod, "invoke_skill_subprocess", fake_invoke)
-    monkeypatch.setattr(pmod, "invoke_skill_subprocess", fake_invoke)
+    def fake_package(pkg_draft, data_dir, llm, timeout_sec=120):
+        return pkg_draft
+
+    monkeypatch.setattr(rmod, "invoke_skill_llm", fake_research_llm)
+    monkeypatch.setattr(pmod, "run_package", fake_package)
 
     run_tick(
         conn,
