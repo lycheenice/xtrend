@@ -1,0 +1,55 @@
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+import typer
+
+from xtrend.adapters import x_source
+from xtrend.cli.harvest import run_harvest
+from xtrend.core import db
+from xtrend.core.config import load_config
+
+app = typer.Typer(help="xtrend — track AI trends on X")
+
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+DEFAULT_CONFIG = REPO_ROOT / "config"
+DEFAULT_DATA = REPO_ROOT / "data"
+
+
+def _ctx():
+    cfg = load_config(DEFAULT_CONFIG)
+    conn = db.connect(DEFAULT_DATA / "xtrend.db")
+    db.init_schema(conn)
+    if not db.list_active_people(conn):
+        db.seed_people(conn, cfg.people)
+    return cfg, conn
+
+
+@app.command()
+def harvest(
+    since_hours: int = typer.Option(6, help="fetch posts newer than N hours"),
+):
+    """Harvest X timelines + search into SQLite + raw jsonl."""
+    cfg, conn = _ctx()
+    source = x_source.build_source(cfg.sources)
+    since = int(time.time()) - since_hours * 3600
+    n = run_harvest(
+        conn,
+        source,
+        since=since,
+        raw_dir=DEFAULT_DATA / "raw",
+        max_per_person=cfg.runtime.harvest.max_posts_per_person,
+    )
+    typer.echo(f"harvested {n} new posts")
+
+
+@app.command()
+def init_db():
+    """Initialize database + seed people from config."""
+    _ctx()
+    typer.echo("db initialized")
+
+
+if __name__ == "__main__":
+    app()
