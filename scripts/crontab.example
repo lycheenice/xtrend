@@ -1,0 +1,11 @@
+# xtrend cron schedule — install via `crontab scripts/crontab.example`
+# macmini local timezone assumed; all commands load env via ~/.zprofile or similar
+
+# Every 2 hours: full pipeline (harvest → classify → detect → research → submit)
+0 */2 * * * cd /Users/lychee/mycode/xtrend && /opt/homebrew/bin/uv run xtrend tick >> logs/cron.log 2>&1
+
+# Daily 08:00 (local): morning digest to feishu
+0 8 * * * cd /Users/lychee/mycode/xtrend && /opt/homebrew/bin/uv run xtrend daily-brief >> logs/cron.log 2>&1
+
+# Every 10 minutes: drain pending tasks (feishu-queued ad-hoc work)
+*/10 * * * * cd /Users/lychee/mycode/xtrend && /opt/homebrew/bin/uv run xtrend drain-tasks >> logs/cron.log 2>&1
