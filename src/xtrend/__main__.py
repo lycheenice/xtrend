@@ -134,5 +134,13 @@ def drain_tasks(limit: int = typer.Option(20)):
     typer.echo(f"drained {n} tasks")
 
 
+@app.command()
+def serve(host: str = "127.0.0.1", port: int = 3721):
+    """Run the FastAPI webhook server."""
+    from xtrend.server.webhook import run_server
+
+    run_server(host=host, port=port)
+
+
 if __name__ == "__main__":
     app()
