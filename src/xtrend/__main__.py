@@ -63,5 +63,25 @@ def init_db():
     typer.echo("db initialized")
 
 
+@app.command()
+def detect():
+    """Detect red-alerts and notify."""
+    cfg, conn = _ctx()
+    from xtrend.adapters.feishu import build_feishu
+    from xtrend.cli.detect import run_detect
+
+    feishu = build_feishu(cfg)
+
+    def notify(cand: dict):
+        feishu.send(
+            cfg.sources.feishu.channels["redalert"],
+            f"🚨 RED ALERT [{cand['category']}] {cand['topic_key']} "
+            f"(rule={cand['trigger_rule']}, people={','.join(cand['core_people'])})",
+        )
+
+    n = run_detect(conn, cfg.runtime, notify)
+    typer.echo(f"promoted {n} red-alerts")
+
+
 if __name__ == "__main__":
     app()
