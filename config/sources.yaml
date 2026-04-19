@@ -1,0 +1,39 @@
+x:
+  primary: apify
+  apify:
+    token_env: APIFY_TOKEN
+    actor: "apidojo/tweet-scraper"
+    max_tweets_per_run: 500
+  nitter:
+    instances:
+      - https://nitter.net
+      - https://nitter.privacydev.net
+    timeout_sec: 15
+
+llm:
+  smart_provider: anthropic
+  cheap_provider: openrouter
+  anthropic:
+    api_key_env: ANTHROPIC_API_KEY
+    smart_model: "claude-sonnet-4-6"
+    cheap_model: "claude-haiku-4-5-20251001"
+  openrouter:
+    api_key_env: OPENROUTER_API_KEY
+    cheap_model: "google/gemini-2.5-flash"
+    smart_model: "anthropic/claude-sonnet-4.5"
+  minimax:
+    api_key_env: MINIMAX_API_KEY
+    cheap_model: "minimax-text-01"
+
+feishu:
+  app_id_env: FEISHU_APP_ID
+  app_secret_env: FEISHU_APP_SECRET
+  verification_token_env: FEISHU_VERIFY_TOKEN
+  channels:
+    daily: "oc_daily_placeholder"
+    redalert: "oc_redalert_placeholder"
+    ops: "oc_ops_placeholder"
+
+miraclefarms:
+  repo_path: "/Users/lychee/mycode/miraclefarms.github.io"
+  inbox_subdir: "briefs_inbox"

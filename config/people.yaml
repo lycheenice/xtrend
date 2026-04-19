@@ -1,0 +1,20 @@
+people:
+  - { handle: sama, display_name: "Sam Altman", category: foundation, weight: 3 }
+  - { handle: karpathy, display_name: "Andrej Karpathy", category: foundation, weight: 3 }
+  - { handle: ilyasut, display_name: "Ilya Sutskever", category: foundation, weight: 3 }
+  - { handle: JeffDean, display_name: "Jeff Dean", category: foundation, weight: 2 }
+  - { handle: ylecun, display_name: "Yann LeCun", category: foundation, weight: 2 }
+  - { handle: tri_dao, display_name: "Tri Dao", category: infra, weight: 3 }
+  - { handle: woosuk_k, display_name: "Woosuk Kwon", category: infra, weight: 3 }
+  - { handle: lmsysorg, display_name: "LMSYS", category: infra, weight: 2 }
+  - { handle: vllm_project, display_name: "vLLM", category: infra, weight: 2 }
+  - { handle: lucidrains, display_name: "Phil Wang", category: infra, weight: 2 }
+  - { handle: swyx, display_name: "swyx", category: agent, weight: 3 }
+  - { handle: hwchase17, display_name: "Harrison Chase", category: agent, weight: 2 }
+  - { handle: shishirmehrotra, display_name: "Shishir Mehrotra", category: agent, weight: 2 }
+  - { handle: amasad, display_name: "Amjad Masad", category: agent, weight: 2 }
+  - { handle: AravSrinivas, display_name: "Aravind Srinivas", category: app, weight: 2 }
+  - { handle: OfficialLoganK, display_name: "Logan Kilpatrick", category: app, weight: 2 }
+  - { handle: darioamodei, display_name: "Dario Amodei", category: app, weight: 3 }
+  - { handle: DrJimFan, display_name: "Jim Fan", category: research, weight: 2 }
+  - { handle: polynoamial, display_name: "Noam Brown", category: research, weight: 2 }

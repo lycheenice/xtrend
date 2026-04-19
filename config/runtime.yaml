@@ -1,0 +1,25 @@
+harvest:
+  interval_hours: 2
+  timeline_since_hours: 6
+  max_posts_per_person: 50
+
+redalert:
+  r1_window_hours: 72
+  r1_min_people: 2
+  r1_min_weight: 2
+  r2_min_posts: 3
+  r3_likes_threshold: 10000
+  r3_core_replies: 50
+
+research:
+  max_external_fetches: 6
+  subprocess_timeout_sec: 300
+
+budget:
+  monthly_limit_usd: 10.0
+  warn_at_pct: 80
+  stop_llm_at_pct: 100
+  x_budget_usd: 5.0
+  llm_budget_usd: 5.0
+
+hot_words: []

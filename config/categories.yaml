@@ -1,0 +1,16 @@
+categories:
+  infra:
+    label: "AI Infra"
+    keywords: [vllm, sglang, triton, cuda, kv cache, quantization, inference, serving, attention, kernel]
+  agent:
+    label: "AI Agent & Harness"
+    keywords: [agent, harness, skill, mcp, tool use, workflow, claude code, cursor, codex]
+  foundation:
+    label: "Foundation Models"
+    keywords: [gpt, claude, gemini, deepseek, kimi, qwen, rl, post-training, evaluation, sft, dpo]
+  app:
+    label: "AI App & Product"
+    keywords: [perplexity, cursor, v0, notion ai, arr, product, launch, revenue]
+  research:
+    label: "AI Research Frontier"
+    keywords: [world model, embodied, multimodal, alignment, arxiv, paper, benchmark]
